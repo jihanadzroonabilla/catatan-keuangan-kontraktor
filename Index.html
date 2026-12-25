@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Keuangan Kontraktor</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <?!= include('Style'); ?>
+</head>
+<body>
+
+<div class="container py-4" style="max-width: 720px;">
+
+  <!-- HALAMAN LOGIN -->
+  <div id="loginPage" class="card p-4 mx-auto mt-5" style="max-width: 380px;">
+    <h4 class="text-center mb-3 fw-bold">Login Kontraktor</h4>
+    <div id="loginAlert" class="alert alert-danger hidden py-2"></div>
+    <div class="mb-3">
+      <label class="form-label">Username</label>
+      <input type="text" id="username" class="form-control" placeholder="Masukkan username">
+    </div>
+    <div class="mb-3">
+      <label class="form-label">Password</label>
+      <input type="password" id="password" class="form-control" placeholder="Masukkan password">
+    </div>
+    <button onclick="prosesLogin()" id="btnLogin" class="btn btn-primary w-100">Masuk</button>
+  </div>
+
+  <!-- HALAMAN UTAMA (SETELAH LOGIN) -->
+  <div id="mainApp" class="hidden">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <div>
+        <h5 class="mb-0 fw-bold">Halo, <span id="userNama"></span></h5>
+        <small class="text-muted">Pencatatan Proyek & Bahan</small>
+      </div>
+      <button onclick="logout()" class="btn btn-sm btn-outline-danger">Keluar</button>
+    </div>
+
+    <!-- Navigasi Tab -->
+    <ul class="nav nav-pills nav-fill mb-3 bg-white p-1 rounded shadow-sm">
+      <li class="nav-item">
+        <button class="nav-link active" onclick="bukaTab('dashboard', this)">Laporan & Cari</button>
+      </li>
+      <li class="nav-item">
+        <button class="nav-link" onclick="bukaTab('keluar', this)">+ Pengeluaran</button>
+      </li>
+      <li class="nav-item">
+        <button class="nav-link" onclick="bukaTab('masuk', this)">+ Pemasukan</button>
+      </li>
+    </ul>
+
+    <!-- TAB 1: DASHBOARD & CARI BARANG -->
+    <div id="tab-dashboard">
+      <div class="card p-3 mb-3">
+        <div class="row g-2">
+          <div class="col-6">
+            <label class="form-label small mb-1">Filter Waktu</label>
+            <select id="filterWaktu" class="form-select form-select-sm" onchange="toggleTanggalManual(); renderLaporan();">
+              <option value="semua">Total Keseluruhan</option>
+              <option value="hari">Hari Ini</option>
+              <option value="7hari">7 Hari Terakhir</option>
+              <option value="bulan">Bulan Ini</option>
+              <option value="tanggal">Pilih Tanggal</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label small mb-1">Filter Proyek</label>
+            <select id="filterProyek" class="form-select form-select-sm" onchange="renderLaporan()">
+              <option value="semua">Semua Proyek</option>
+            </select>
+          </div>
+          <div class="col-12 hidden" id="boxTanggalManual">
+            <input type="date" id="tanggalManual" class="form-control form-control-sm mt-1" onchange="renderLaporan()">
+          </div>
+          <div class="col-12 mt-2">
+            <label class="form-label small mb-1">Cari Barang (contoh: Semen)</label>
+            <input type="text" id="cariBarang" class="form-control form-control-sm" placeholder="Ketik nama barang..." oninput="renderLaporan()">
+          </div>
+        </div>
+      </div>
+
+      <!-- Ringkasan Keuangan -->
+      <div class="row g-2 mb-3">
+        <div class="col-6">
+          <div class="card p-3 stat-card">
+            <small class="text-muted">Uang Masuk</small>
+            <h6 class="fw-bold mb-0" id="totalMasuk">Rp 0</h6>
+          </div>
+        </div>
+        <div class="col-6">
+          <div class="card p-3 stat-expense">
+            <small class="text-muted">Uang Keluar</small>
+            <h6 class="fw-bold mb-0 text-danger" id="totalKeluar">Rp 0</h6>
+          </div>
+        </div>
+        <div class="col-12">
+          <div class="card p-3 stat-profit">
+            <small class="text-muted">Keuntungan Bersih (Masuk - Keluar)</small>
+            <h5 class="fw-bold mb-0 text-success" id="untungBersih">Rp 0</h5>
+          </div>
+        </div>
+      </div>
+
+      <!-- Box Hasil Pencarian Barang -->
+      <div id="boxRingkasanBarang" class="alert alert-info py-2 hidden">
+        Hasil cari "<b id="lblKataKunci"></b>": Total <b id="lblTotalQty">0</b> unit | Total biaya <b id="lblTotalBiayaBarang">Rp 0</b>
+      </div>
+
+      <!-- Tabel Rincian Pengeluaran -->
+      <div class="card p-3">
+        <h6 class="fw-bold mb-2">Rincian Pengeluaran</h6>
+        <div class="table-responsive">
+          <table class="table table-sm table-hover small align-middle">
+            <thead class="table-light">
+              <tr>
+                <th>Tgl</th>
+                <th>Proyek</th>
+                <th>Barang / Upah</th>
+                <th>Qty</th>
+                <th class="text-end">Total</th>
+              </tr>
+            </thead>
+            <tbody id="tabelPengeluaran"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: INPUT PENGELUARAN -->
+    <div id="tab-keluar" class="hidden">
+      <div class="card p-3">
+        <h6 class="fw-bold mb-3">Catat Belanja / Upah Tukang</h6>
+        <form onsubmit="kirimPengeluaran(event)">
+          <div class="mb-2">
+            <label class="form-label small">Tanggal</label>
+            <input type="date" id="inTgl" class="form-control" required>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small">Nama Proyek</label>
+            <input type="text" id="inProyek" list="dlProyek" class="form-control" placeholder="Contoh: Rumah Pak Budi" required>
+            <datalist id="dlProyek"></datalist>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small">Kategori</label>
+            <select id="inKategori" class="form-select">
+              <option value="Bahan Bangunan">Bahan Bangunan</option>
+              <option value="Upah Tukang">Upah Tukang</option>
+              <option value="Operasional">Operasional (Makan/Bensin)</option>
+            </select>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small">Nama Barang / Pekerjaan</label>
+            <input type="text" id="inBarang" list="dlBarang" class="form-control" placeholder="Contoh: Semen Gresik" required>
+            <datalist id="dlBarang"></datalist>
+          </div>
+          <div class="row g-2 mb-2">
+            <div class="col-4">
+              <label class="form-label small">Qty</label>
+              <input type="number" id="inQty" class="form-control" step="any" placeholder="0" required oninput="hitungPreview()">
+            </div>
+            <div class="col-4">
+              <label class="form-label small">Satuan</label>
+              <input type="text" id="inSatuan" class="form-control" placeholder="Sak / Hari" required>
+            </div>
+            <div class="col-4">
+              <label class="form-label small">Harga Satuan</label>
+              <input type="number" id="inHarga" class="form-control" placeholder="Rp" required oninput="hitungPreview()">
+            </div>
+          </div>
+          <div class="alert alert-light border py-2 small mb-2">
+            Total Otomatis: <strong id="previewTotal">Rp 0</strong>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small">Keterangan (Opsional)</label>
+            <input type="text" id="inKet" class="form-control" placeholder="Catatan tambahan / nama toko">
+          </div>
+          <button type="submit" id="btnSimpanKeluar" class="btn btn-primary w-100">Simpan Pengeluaran</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- TAB 3: INPUT PEMASUKAN -->
+    <div id="tab-masuk" class="hidden">
+      <div class="card p-3">
+        <h6 class="fw-bold mb-3">Catat Uang Masuk / Termin</h6>
+        <form onsubmit="kirimPemasukan(event)">
+          <div class="mb-2">
+            <label class="form-label small">Tanggal</label>
+            <input type="date" id="inMasukTgl" class="form-control" required>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small">Nama Proyek</label>
+            <input type="text" id="inMasukProyek" list="dlProyek" class="form-control" placeholder="Contoh: Rumah Pak Budi" required>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small">Keterangan Termin</label>
+            <input type="text" id="inMasukKet" class="form-control" placeholder="Contoh: DP 30% / Termin 1" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small">Nominal (Rp)</label>
+            <input type="number" id="inMasukNominal" class="form-control" placeholder="Contoh: 15000000" required>
+          </div>
+          <button type="submit" id="btnSimpanMasuk" class="btn btn-success w-100">Simpan Pemasukan</button>
+        </form>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  let rawData = { pengeluaran: [], pemasukan: [], listBarang: [], listProyek: [] };
+
+  const formatRp = (num) => 'Rp ' + Number(num || 0).toLocaleString('id-ID');
+
+  window.onload = () => {
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('inTgl').value = today;
+    document.getElementById('inMasukTgl').value = today;
+    document.getElementById('tanggalManual').value = today;
+  };
+
+  function prosesLogin() {
+    const u = document.getElementById('username').value;
+    const p = document.getElementById('password').value;
+    const btn = document.getElementById('btnLogin');
+    const alertBox = document.getElementById('loginAlert');
+    
+    btn.disabled = true;
+    btn.innerText = 'Memeriksa...';
+    alertBox.classList.add('hidden');
+
+    google.script.run.withSuccessHandler(res => {
+      btn.disabled = false;
+      btn.innerText = 'Masuk';
+      if (res.success) {
+        document.getElementById('userNama').innerText = res.nama;
+        document.getElementById('loginPage').classList.add('hidden');
+        document.getElementById('mainApp').classList.remove('hidden');
+        muatData();
+      } else {
+        alertBox.innerText = res.message;
+        alertBox.classList.remove('hidden');
+      }
+    }).cekLogin(u, p);
+  }
+
+  function logout() {
+    document.getElementById('mainApp').classList.add('hidden');
+    document.getElementById('loginPage').classList.remove('hidden');
+    document.getElementById('password').value = '';
+  }
+
+  function bukaTab(namaTab, el) {
+    ['dashboard', 'keluar', 'masuk'].forEach(t => {
+      document.getElementById('tab-' + t).classList.add('hidden');
+    });
+    document.getElementById('tab-' + namaTab).classList.remove('hidden');
+    document.querySelectorAll('.nav-link').forEach(btn => btn.classList.remove('active'));
+    el.classList.add('active');
+  }
+
+  function muatData() {
+    google.script.run.withSuccessHandler(data => {
+      rawData = data;
+      document.getElementById('dlBarang').innerHTML = data.listBarang.map(b => `<option value="${b}">`).join('');
+      document.getElementById('dlProyek').innerHTML = data.listProyek.map(p => `<option value="${p}">`).join('');
+      
+      const fp = document.getElementById('filterProyek');
+      const valLama = fp.value;
+      fp.innerHTML = '<option value="semua">Semua Proyek</option>' + 
+        data.listProyek.map(p => `<option value="${p}">${p}</option>`).join('');
+      if (data.listProyek.includes(valLama)) fp.value = valLama;
+
+      renderLaporan();
+    }).getDashboardData();
+  }
+
+  function toggleTanggalManual() {
+    const val = document.getElementById('filterWaktu').value;
+    document.getElementById('boxTanggalManual').classList.toggle('hidden', val !== 'tanggal');
+  }
+
+  function cekFilterWaktu(tglStr) {
+    const mode = document.getElementById('filterWaktu').value;
+    if (mode === 'semua') return true;
+    const today = new Date();
+    today.setHours(0,0,0,0);
+    const tgl = new Date(tglStr + 'T00:00:00');
+
+    if (mode === 'hari') return tgl.getTime() === today.getTime();
+    if (mode === '7hari') {
+      const tujuhHariLalu = new Date(today);
+      tujuhHariLalu.setDate(today.getDate() - 6);
+      return tgl >= tujuhHariLalu && tgl <= today;
+    }
+    if (mode === 'bulan') {
+      return tgl.getMonth() === today.getMonth() && tgl.getFullYear() === today.getFullYear();
+    }
+    if (mode === 'tanggal') {
+      return tglStr === document.getElementById('tanggalManual').value;
+    }
+    return true;
+  }
+
+  function renderLaporan() {
+    const proyekFilter = document.getElementById('filterProyek').value;
+    const kataKunci = document.getElementById('cariBarang').value.trim().toLowerCase();
+
+    let totalMasuk = 0;
+    rawData.pemasukan.forEach(m => {
+      if (cekFilterWaktu(m.tanggal) && (proyekFilter === 'semua' || m.proyek === proyekFilter)) {
+        totalMasuk += m.nominal;
+      }
+    });
+
+    let totalKeluar = 0;
+    let totalQtyCari = 0;
+    let totalBiayaCari = 0;
+    let htmlRows = '';
+
+    rawData.pengeluaran.slice().reverse().forEach(p => {
+      const cocokWaktu = cekFilterWaktu(p.tanggal);
+      const cocokProyek = (proyekFilter === 'semua' || p.proyek === proyekFilter);
+      const cocokCari = (!kataKunci || p.barang.toLowerCase().includes(kataKunci));
+
+      if (cocokWaktu && cocokProyek) {
+        totalKeluar += p.total;
+        if (cocokCari) {
+          if (kataKunci) {
+            totalQtyCari += p.qty;
+            totalBiayaCari += p.total;
+          }
+          htmlRows += `
+            <tr>
+              <td>${p.tanggal}</td>
+              <td>${p.proyek}</td>
+              <td><b>${p.barang}</b><br><span class="text-muted">${p.kategori}</span></td>
+              <td>${p.qty} ${p.satuan}</td>
+              <td class="text-end">${formatRp(p.total)}</td>
+            </tr>`;
+        }
+      }
+    });
+
+    document.getElementById('totalMasuk').innerText = formatRp(totalMasuk);
+    document.getElementById('totalKeluar').innerText = formatRp(totalKeluar);
+    document.getElementById('untungBersih').innerText = formatRp(totalMasuk - totalKeluar);
+    document.getElementById('tabelPengeluaran').innerHTML = htmlRows || '<tr><td colspan="5" class="text-center text-muted py-3">Belum ada data</td></tr>';
+
+    const boxCari = document.getElementById('boxRingkasanBarang');
+    if (kataKunci) {
+      document.getElementById('lblKataKunci').innerText = kataKunci;
+      document.getElementById('lblTotalQty').innerText = totalQtyCari;
+      document.getElementById('lblTotalBiayaBarang').innerText = formatRp(totalBiayaCari);
+      boxCari.classList.remove('hidden');
+    } else {
+      boxCari.classList.add('hidden');
+    }
+  }
+
+  function hitungPreview() {
+    const q = Number(document.getElementById('inQty').value) || 0;
+    const h = Number(document.getElementById('inHarga').value) || 0;
+    document.getElementById('previewTotal').innerText = formatRp(q * h);
+  }
+
+  function kirimPengeluaran(e) {
+    e.preventDefault();
+    const btn = document.getElementById('btnSimpanKeluar');
+    btn.disabled = true; btn.innerText = 'Menyimpan...';
+    const obj = {
+      tanggal: document.getElementById('inTgl').value,
+      proyek: document.getElementById('inProyek').value,
+      kategori: document.getElementById('inKategori').value,
+      barang: document.getElementById('inBarang').value,
+      qty: document.getElementById('inQty').value,
+      satuan: document.getElementById('inSatuan').value,
+      harga: document.getElementById('inHarga').value,
+      keterangan: document.getElementById('inKet').value
+    };
+    google.script.run.withSuccessHandler(res => {
+      alert(res.message);
+      btn.disabled = false; btn.innerText = 'Simpan Pengeluaran';
+      document.getElementById('inBarang').value = '';
+      document.getElementById('inQty').value = '';
+      document.getElementById('inHarga').value = '';
+      document.getElementById('inKet').value = '';
+      hitungPreview();
+      muatData();
+    }).simpanPengeluaran(obj);
+  }
+
+  function kirimPemasukan(e) {
+    e.preventDefault();
+    const btn = document.getElementById('btnSimpanMasuk');
+    btn.disabled = true; btn.innerText = 'Menyimpan...';
+    const obj = {
+      tanggal: document.getElementById('inMasukTgl').value,
+      proyek: document.getElementById('inMasukProyek').value,
+      keterangan: document.getElementById('inMasukKet').value,
+      nominal: document.getElementById('inMasukNominal').value
+    };
+    google.script.run.withSuccessHandler(res => {
+      alert(res.message);
+      btn.disabled = false; btn.innerText = 'Simpan Pemasukan';
+      document.getElementById('inMasukKet').value = '';
+      document.getElementById('inMasukNominal').value = '';
+      muatData();
+    }).simpanPemasukan(obj);
+  }
+</script>
+</body>
+</html>
